@@ -39,6 +39,9 @@ type
   protected
     procedure Resize; override;
     {$ifdef windows}
+    procedure CreateParams(var Params: TCreateParams); override;
+    {$endif}
+    {$ifdef windows}
     procedure WMEraseBkgnd(var Message: TWMEraseBkgnd); message WM_ERASEBKGND;
     {$endif}
   public
@@ -291,6 +294,26 @@ begin
   if Wrapable and not Vertical then
     UpdateAnchors;
 end;
+
+{$ifdef windows}
+procedure TATFlatToolbar.CreateParams(var Params: TCreateParams);
+begin
+  inherited;
+  //fix CudaText issue #6730 (toolbar WM_PAINT "storm"): this toolbar paints
+  //its background MANUALLY (WMEraseBkgnd fills the whole client rect), and the
+  //class had no WS_CLIPCHILDREN. So every erase/paint pass of this window -
+  //its own, or any ancestor's invalidation cascade reaching it - painted
+  //OVER all its TATButton children; per the Windows "Child Window Update
+  //Region" rules, the system then sent WM_PAINT to EVERY child button. With N
+  //toolbar buttons that is N button repaints per pass (in CudaText: one pass
+  //per Project Manager filter progress tick, which froze the background scan
+  //worker - see issue #6730). WS_CLIPCHILDREN clips all painting of this
+  //window out of the child rects, so the cascade stops HERE: children only
+  //repaint when they are invalidated themselves, and an ancestor's erase can
+  //no longer turn into a per-button WM_PAINT storm.
+  Params.Style:= Params.Style or WS_CLIPCHILDREN;
+end;
+{$endif}
 
 function TATFlatToolbar.ButtonCount: integer;
 begin

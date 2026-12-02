@@ -102,6 +102,8 @@ type
     FShowShortItems: boolean;
     FColorLine: TColor;
     FColorLine2: TColor;
+    FLastResizeW: integer; //issue #6730: LCL autosize passes call Resize even without a real size change
+    FLastResizeH: integer;
     FCompositedEnabled: boolean;
 
     {$ifndef FPC}
@@ -881,7 +883,17 @@ end;
 procedure TATButton.Resize;
 begin
   inherited;
-  Invalidate;
+  //fix CudaText issue #6730 (toolbar WM_PAINT "storm"): LCL's
+  //DoAllAutoSize->CallAllOnResize calls Resize on every child of the
+  //autosized subtree even when its bounds did NOT change (fired e.g. by
+  //every dlg_proc prop-set which changes the caption of any AutoSized
+  //label in the same dialog). Only a real size change must repaint.
+  if (FLastResizeW<>Width) or (FLastResizeH<>Height) then
+  begin
+    FLastResizeW:= Width;
+    FLastResizeH:= Height;
+    Invalidate;
+  end;
 end;
 
 procedure TATButton.SetAutoSize(AValue: boolean);
