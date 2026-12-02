@@ -126,6 +126,8 @@ type
     FTheme: PATScrollbarTheme;
     FThemePainted: TATScrollbarTheme;
     FThemePaintedInit: boolean;
+    FLastResizeW: integer; //issue #6730: LCL autosize passes call Resize even without a real size change
+    FLastResizeH: integer;
 
     FPos: Int64;
     FMin: Int64;
@@ -646,6 +648,13 @@ end;
 procedure TATScrollbar.Resize;
 begin
   inherited;
+
+  //issue #6730 (same fix as TATButton.Resize in atbuttons.pas): LCL's
+  //DoAllAutoSize->CallAllOnResize calls Resize even when bounds did NOT
+  //change. Only a real size change must repaint.
+  if (FLastResizeW=Width) and (FLastResizeH=Height) then exit;
+  FLastResizeW:= Width;
+  FLastResizeH:= Height;
 
   if Assigned(FBitmap) then
     BitmapResizeBySteps(FBitmap, Width, Height);

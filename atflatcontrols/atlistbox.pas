@@ -77,6 +77,8 @@ type
     FItemTop: integer;
     FHeaderImages: TImageList;
     FScrollHorz: integer;
+    FLastResizeW: integer; //issue #6730: LCL autosize passes call Resize even without a real size change
+    FLastResizeH: integer;
     FBitmap: Graphics.TBitmap;
     FBorderVisible: boolean;
     FCanGetFocus: boolean;
@@ -870,6 +872,13 @@ end;
 procedure TATListbox.Resize;
 begin
   inherited;
+
+  //issue #6730 (same fix as TATButton.Resize in atbuttons.pas): LCL's
+  //DoAllAutoSize->CallAllOnResize calls Resize even when bounds did NOT
+  //change. Only a real size change must repaint.
+  if (FLastResizeW=Width) and (FLastResizeH=Height) then exit;
+  FLastResizeW:= Width;
+  FLastResizeH:= Height;
 
   //ATSynEdit has the same code
   if DoubleBuffered then

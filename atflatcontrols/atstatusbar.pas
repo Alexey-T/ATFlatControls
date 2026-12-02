@@ -107,6 +107,8 @@ type
     FPrevPanelMouseOver: integer;
     FScaleFromFont: boolean;
     FInResize: boolean;
+    FLastResizeW: integer; //issue #6730: LCL autosize passes call Resize even without a real size change
+    FLastResizeH: integer;
 
     FItems: TCollection;
     FBitmap: TBitmap;
@@ -162,6 +164,10 @@ type
     procedure DoPanelStretch(AIndex: integer);
     procedure DoPanelAutoWidth(C: TCanvas; AIndex: integer);
     function FindPanel(ATag: IntPtr): integer;
+    //issue #6730: invalidate only the rect of one panel - for custom-drawn
+    //panels whose state is not stored in Caption (they used to rely on the
+    //whole-bar Invalidate of DoStatusbarTextByTag)
+    procedure InvalidatePanelByTag(ATag: IntPtr);
     function MovePanel(AFromIndex, AToIndex: integer): boolean;
     property HeightInitial: integer read FHeightInitial write FHeightInitial;
     property SeparatorString: string read FSeparatorString write FSeparatorString;
@@ -750,10 +756,21 @@ begin
   inherited;
 
   try
-    if Assigned(FBitmap) then
-      BitmapResizeBySteps(FBitmap, Width, Height);
+    //issue #6730 (same fix as TATButton.Resize in atbuttons.pas): LCL's
+    //DoAllAutoSize->CallAllOnResize calls Resize on every child of the
+    //autosized subtree even when its bounds did NOT change (fired e.g. by
+    //every caption change of any AutoSized label in the same window).
+    //Only a real size change must repaint all panels.
+    if (FLastResizeW<>Width) or (FLastResizeH<>Height) then
+    begin
+      FLastResizeW:= Width;
+      FLastResizeH:= Height;
 
-    Invalidate;
+      if Assigned(FBitmap) then
+        BitmapResizeBySteps(FBitmap, Width, Height);
+
+      Invalidate;
+    end;
   finally
     FInResize:= false;
   end;
@@ -1014,6 +1031,30 @@ begin
     D:= GetPanelData(i);
     if Assigned(D) and (D.Tag=ATag) then exit(i);
   end;
+end;
+
+procedure TATStatus.InvalidatePanelByTag(ATag: IntPtr);
+var
+  NIndex: integer;
+begin
+  NIndex:= FindPanel(ATag);
+  if NIndex<0 then exit;
+
+  //FPanelRects is filled only in Paint (UpdatePanelRects), so it is EMPTY
+  //before the first paint of the bar (UpdateStatusbar_ForFrame can run that
+  //early, e.g. during the app startup): indexing it then is out-of-bounds.
+  //In that case (and on non-Windows) fall back to the whole-bar invalidate.
+  if NIndex>High(FPanelRects) then
+  begin
+    Invalidate;
+    exit;
+  end;
+
+  {$ifdef windows}
+  InvalidateRect(Handle, @FPanelRects[NIndex], false);
+  {$else}
+  Invalidate;
+  {$endif}
 end;
 
 function TATStatus.MovePanel(AFromIndex, AToIndex: integer): boolean;
