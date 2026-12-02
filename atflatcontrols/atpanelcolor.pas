@@ -21,6 +21,8 @@ type
   private
     FBorderWidth: integer; //new
     FBorderColor: TColor;
+    FLastResizeW: integer; //issue #6730: LCL autosize passes call Resize even without a real size change
+    FLastResizeH: integer;
   public
     constructor Create(AOwner: TComponent); override;
     function CanFocus: boolean; override;
@@ -100,6 +102,14 @@ end;
 procedure TATPanelColor.Resize;
 begin
   inherited Resize;
+
+  //issue #6730 (same fix as TATButton.Resize in atbuttons.pas): LCL's
+  //DoAllAutoSize->CallAllOnResize calls Resize even when bounds did NOT
+  //change. Only a real size change must repaint.
+  if (FLastResizeW=Width) and (FLastResizeH=Height) then exit;
+  FLastResizeW:= Width;
+  FLastResizeH:= Height;
+
   Invalidate;
 end;
 

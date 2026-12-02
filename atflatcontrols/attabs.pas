@@ -572,6 +572,8 @@ type
     FActualMultiline: boolean;
     FTabsChanged: boolean;
     FTabsResized: boolean;
+    FLastResizeW: integer; //issue #6730: LCL autosize passes call Resize even without a real size change
+    FLastResizeH: integer;
     FTabDeletionReason: TATTabDeletionReason;
     FScrollingNeeded: boolean;
 
@@ -3698,6 +3700,15 @@ end;
 procedure TATTabs.Resize;
 begin
   inherited;
+
+  //issue #6730 (same fix as TATButton.Resize in atbuttons.pas): LCL's
+  //DoAllAutoSize->CallAllOnResize calls Resize on every child of the
+  //autosized subtree even when its bounds did NOT change. Only a real
+  //size change must repaint all tabs.
+  if (FLastResizeW=Width) and (FLastResizeH=Height) then exit;
+  FLastResizeW:= Width;
+  FLastResizeH:= Height;
+
   FTabsResized:= true;
 
   if Assigned(FBitmap) then
