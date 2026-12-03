@@ -19,9 +19,9 @@ type
 
   TATPanelColor = class(TCustomControl)
   private
-    FBorderWidth: integer; //new
+    FBorderWidth: integer;
     FBorderColor: TColor;
-    FLastResizeW: integer; //issue #6730: LCL autosize passes call Resize even without a real size change
+    FLastResizeW: integer;
     FLastResizeH: integer;
     procedure SetBorderColor(AValue: TColor);
     procedure SetBorderWidth(AValue: integer);
@@ -77,8 +77,6 @@ procedure TATPanelColor.SetBorderColor(AValue: TColor);
 begin
   if FBorderColor=AValue then Exit;
   FBorderColor:= AValue;
-  //repaint the border ring (the old Resize storm hid the missing
-  //invalidation of a runtime border change too)
   Invalidate;
 end;
 
@@ -144,10 +142,10 @@ begin
   //AdjustSize, which climbs to the top form and DoAllAutoSize->
   //CallAllOnResize fires Resize on ALL controls of the form even
   //without a real size change (and the old Resize invalidated
-  //unconditionally). Repaint when OUR OWN caption changes, exactly
-  //like TATButton (atbuttons.pas) and TCustomLabel do.
-  Invalidate; //paint caption
+  //unconditionally).
+  Invalidate;
 end;
 {$endif}
 
 end.
+
