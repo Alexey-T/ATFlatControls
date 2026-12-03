@@ -23,12 +23,17 @@ type
     FBorderColor: TColor;
     FLastResizeW: integer; //issue #6730: LCL autosize passes call Resize even without a real size change
     FLastResizeH: integer;
+    procedure SetBorderColor(AValue: TColor);
+    procedure SetBorderWidth(AValue: integer);
   public
     constructor Create(AOwner: TComponent); override;
     function CanFocus: boolean; override;
   protected
     procedure Paint; override;
     procedure Resize; override;
+    {$ifdef FPC}
+    procedure TextChanged; override;
+    {$endif}
   published
     property Align;
     property Caption;
@@ -37,8 +42,8 @@ type
     property Enabled;
     property Font;
     property Visible;
-    property BorderColor: TColor read FBorderColor write FBorderColor default clBlack;
-    property BorderWidth: integer read FBorderWidth write FBorderWidth default 0;
+    property BorderColor: TColor read FBorderColor write SetBorderColor default clBlack;
+    property BorderWidth: integer read FBorderWidth write SetBorderWidth default 0;
     property OnClick;
     property OnDblClick;
     property OnResize;
@@ -66,6 +71,22 @@ end;
 function TATPanelColor.CanFocus: boolean;
 begin
   Result:= false;
+end;
+
+procedure TATPanelColor.SetBorderColor(AValue: TColor);
+begin
+  if FBorderColor=AValue then Exit;
+  FBorderColor:= AValue;
+  //repaint the border ring (the old Resize storm hid the missing
+  //invalidation of a runtime border change too)
+  Invalidate;
+end;
+
+procedure TATPanelColor.SetBorderWidth(AValue: integer);
+begin
+  if FBorderWidth=AValue then Exit;
+  FBorderWidth:= AValue;
+  Invalidate;
 end;
 
 procedure TATPanelColor.Paint;
@@ -113,6 +134,20 @@ begin
   Invalidate;
 end;
 
+{$ifdef FPC}
+procedure TATPanelColor.TextChanged;
+begin
+  inherited;
+  //issue #6730: with the guarded Resize above, a caption change alone
+  //does not repaint the panel anymore. It repainted before only as a
+  //side effect of the WM_PAINT storm: TWinControl.RealSetText calls
+  //AdjustSize, which climbs to the top form and DoAllAutoSize->
+  //CallAllOnResize fires Resize on ALL controls of the form even
+  //without a real size change (and the old Resize invalidated
+  //unconditionally). Repaint when OUR OWN caption changes, exactly
+  //like TATButton (atbuttons.pas) and TCustomLabel do.
+  Invalidate; //paint caption
+end;
+{$endif}
 
 end.
-
